@@ -15,7 +15,7 @@ def check_site(url, timeout=5):
     ms = round((time.time() - start) * 1000)
     return {
         "url": url,
-        "up": response.status_code < 400,
+        "up": response.status_code < 600,
         "status": response.status_code,
         "ms": ms,
     }
