@@ -38,7 +38,7 @@ steps:
 # Values used above. Change _VERSION when you release a new version.
 substitutions:
   _IMAGE: europe-west1-docker.pkg.dev/${PROJECT_ID}/pulse/pulse
-  _VERSION: "1.1.0"
+  _VERSION: "1.2.0"
 
 options:
   dynamicSubstitutions: true      # lets _IMAGE use ${PROJECT_ID}
