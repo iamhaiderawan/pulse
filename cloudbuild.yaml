@@ -1,0 +1,45 @@
+# Cloud Build pipeline for Pulse: build (tests run inside) -> push -> deploy.
+# Started by a Cloud Build trigger on every push to main.
+
+steps:
+  # 1. Build the image. The Dockerfile's test stage runs here:
+  #    if any test fails, the build fails and nothing below runs.
+  - id: Build
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        docker build \
+          -t ${_IMAGE}:${SHORT_SHA} \
+          --build-arg APP_VERSION=${_VERSION} \
+          --build-arg GIT_COMMIT=${SHORT_SHA} \
+          --build-arg BUILD_TIME="$$(date -u '+%d %b %Y %H:%M UTC')" \
+          .
+
+  # 2. Store the image in Artifact Registry (the "pulse" repository).
+  - id: Push
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_IMAGE}:${SHORT_SHA}"]
+
+  # 3. Deploy that exact image to Cloud Run (creates a new revision).
+  - id: Deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - pulse
+      - --image=${_IMAGE}:${SHORT_SHA}
+      - --region=europe-west1
+      - --allow-unauthenticated
+      - --max-instances=1
+
+# Values used above. Change _VERSION when you release a new version.
+substitutions:
+  _IMAGE: europe-west1-docker.pkg.dev/${PROJECT_ID}/pulse/pulse
+  _VERSION: "1.1.0"
+
+options:
+  dynamicSubstitutions: true      # lets _IMAGE use ${PROJECT_ID}
+  logging: CLOUD_LOGGING_ONLY     # build logs go to Cloud Logging
