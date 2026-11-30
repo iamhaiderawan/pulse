@@ -8,11 +8,11 @@ on:
 
 jobs:
   test-and-build:
-    runs-on: ubuntu-latest          # GitHub lends a fresh Ubuntu computer
+    runs-on: ubuntu-latest # GitHub lends a fresh Ubuntu computer
 
     steps:
       - name: Get the code
-        uses: actions/checkout@v4   # a ready-made step that downloads the repo
+        uses: actions/checkout@v5 # a ready-made step that downloads the repo
 
       - name: Run the tests (test stage of the Dockerfile)
         run: docker build --target test -t pulse-test .
