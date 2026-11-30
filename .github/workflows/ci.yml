@@ -1,0 +1,32 @@
+name: CI
+
+# When to run: on every push to main, and on pull requests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest          # GitHub lends a fresh Ubuntu computer
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4   # a ready-made step that downloads the repo
+
+      - name: Run the tests (test stage of the Dockerfile)
+        run: docker build --target test -t pulse-test .
+
+      - name: Build the final image with build info
+        run: |
+          docker build -t pulse \
+            --build-arg APP_VERSION=1.0.0 \
+            --build-arg GIT_COMMIT=${GITHUB_SHA::7} \
+            --build-arg BUILD_TIME="$(date -u '+%d %b %Y %H:%M UTC')" .
+
+      - name: Smoke test (start the container and check it answers)
+        run: |
+          docker run -d --name pulse -p 8080:8080 pulse
+          sleep 5
+          curl --fail http://localhost:8080/health
+          curl --fail --silent http://localhost:8080/ | grep "${GITHUB_SHA::7}"
