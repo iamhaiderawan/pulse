@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="refresh" content="30">
+  <title>Pulse - uptime checker</title>
+  <style>
+    body  { font-family: sans-serif; background: #0f172a; color: #e2e8f0; max-width: 760px; margin: 40px auto; padding: 0 16px; }
+    h1    { margin-bottom: 4px; }
+    p.sub { color: #94a3b8; margin-top: 0; }
+    table { width: 100%; border-collapse: collapse; margin: 24px 0; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #334155; }
+    .up   { color: #22c55e; font-weight: bold; }
+    .down { color: #ef4444; font-weight: bold; }
+    footer { color: #94a3b8; font-size: 14px; border-top: 1px solid #334155; padding-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Pulse</h1>
+  <p class="sub">Uptime checker &middot; refreshes every 30 seconds</p>
+
+  <table>
+    <tr><th>Site</th><th>Status</th><th>Code</th><th>Time</th></tr>
+    {% for r in results %}
+    <tr>
+      <td>{{ r.url }}</td>
+      {% if r.up %}
+        <td class="up">&#9679; UP</td>
+      {% else %}
+        <td class="down">&#9679; DOWN</td>
+      {% endif %}
+      <td>{{ r.status if r.status else "-" }}</td>
+      <td>{{ r.ms ~ " ms" if r.ms is not none else "-" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <footer>
+    Version {{ build.version }} &middot; commit {{ build.commit }} &middot; built {{ build.built }}
+  </footer>
+</body>
+</html>
