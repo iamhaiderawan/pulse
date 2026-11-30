@@ -14,7 +14,7 @@ steps:
           -t ${_IMAGE}:${SHORT_SHA} \
           --build-arg APP_VERSION=${_VERSION} \
           --build-arg GIT_COMMIT=${SHORT_SHA} \
-          --build-arg BUILD_TIME="$$(date -u '+%d %b %Y %H:%M UTC')" \
+          --build-arg BUILD_TIME="$$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
           .
 
   # 2. Store the image in Artifact Registry (the "pulse" repository).
@@ -38,8 +38,8 @@ steps:
 # Values used above. Change _VERSION when you release a new version.
 substitutions:
   _IMAGE: europe-west1-docker.pkg.dev/${PROJECT_ID}/pulse/pulse
-  _VERSION: "1.2.0"
+  _VERSION: "2.0.0"
 
 options:
-  dynamicSubstitutions: true      # lets _IMAGE use ${PROJECT_ID}
-  logging: CLOUD_LOGGING_ONLY     # build logs go to Cloud Logging
+  dynamicSubstitutions: true # lets _IMAGE use ${PROJECT_ID}
+  logging: CLOUD_LOGGING_ONLY # build logs go to Cloud Logging
