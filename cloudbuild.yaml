@@ -34,11 +34,12 @@ steps:
       - --region=europe-west1
       - --allow-unauthenticated
       - --max-instances=1
+      - --concurrency=8
 
 # Values used above. Change _VERSION when you release a new version.
 substitutions:
   _IMAGE: europe-west1-docker.pkg.dev/${PROJECT_ID}/pulse/pulse
-  _VERSION: "2.0.0"
+  _VERSION: "2.1.0"
 
 options:
   dynamicSubstitutions: true # lets _IMAGE use ${PROJECT_ID}
