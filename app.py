@@ -1,9 +1,10 @@
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, request
 
 from checker import check_site
 
@@ -117,3 +118,13 @@ def api_status():
 @app.route("/")
 def index():
     return render_template("index.html", **snapshot())
+
+
+
+@app.route("/work")
+def work():
+    """Pretend to do slow work, for load testing. ?ms=500 waits half a second (at most 2 s).
+    It calls no other website, so a load test only loads Pulse itself."""
+    ms = min(max(request.args.get("ms", default=500, type=int), 0), 2000)
+    time.sleep(ms / 1000)
+    return jsonify(worked_ms=ms)

@@ -111,3 +111,22 @@ def test_build_info_comes_from_environment(monkeypatch):
     assert "1.2.3" in page
     assert "abc1234" in page
     assert "15:19 PKT" in page
+
+
+
+def test_work_waits_and_answers(monkeypatch):
+    waited = []
+    monkeypatch.setattr(webapp.time, "sleep", lambda seconds: waited.append(seconds))
+
+    data = webapp.app.test_client().get("/work?ms=300").get_json()
+
+    assert data == {"worked_ms": 300}
+    assert waited == [0.3]
+
+
+def test_work_never_waits_more_than_two_seconds(monkeypatch):
+    monkeypatch.setattr(webapp.time, "sleep", lambda seconds: None)
+
+    data = webapp.app.test_client().get("/work?ms=99999").get_json()
+
+    assert data == {"worked_ms": 2000}
