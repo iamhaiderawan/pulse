@@ -33,7 +33,7 @@ steps:
       - --image=${_IMAGE}:${SHORT_SHA}
       - --region=europe-west1
       - --allow-unauthenticated
-      - --max-instances=1
+      - --max-instances=5
       - --concurrency=8
 
 # Values used above. Change _VERSION when you release a new version.
