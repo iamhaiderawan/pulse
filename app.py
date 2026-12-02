@@ -5,7 +5,9 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Flask, jsonify, render_template, request
+from sqlalchemy.exc import SQLAlchemyError
 
+import db
 from checker import check_site
 
 # Sites to check, as "Name|URL" pairs separated by commas.
@@ -117,8 +119,8 @@ def api_status():
 
 @app.route("/")
 def index():
-    return render_template("index.html", **snapshot())
-
+    return render_template("index.html", site_names=[name for name, _url in get_sites()],
+                           max_text=db.MAX_TEXT, **snapshot())
 
 
 @app.route("/work")
@@ -128,3 +130,72 @@ def work():
     ms = min(max(request.args.get("ms", default=500, type=int), 0), 2000)
     time.sleep(ms / 1000)
     return jsonify(worked_ms=ms)
+
+
+# ---------- Notes (saved in Cloud SQL) ----------
+
+def note_json(note):
+    return {
+        "id": note["id"],
+        "site": note["site"],
+        "text": note["text"],
+        "created": to_local(note["created_at"].replace(tzinfo=timezone.utc)),
+        "updated": to_local(note["updated_at"].replace(tzinfo=timezone.utc)),
+        "edited": note["updated_at"] != note["created_at"],
+    }
+
+
+def read_note_input():
+    """Check the text and site sent by the page. Returns (text, site, error)."""
+    data = request.get_json(silent=True) or {}
+    text = str(data.get("text", "")).strip()
+    site = str(data.get("site", "")).strip()
+    if not text:
+        return None, None, "Write something first."
+    if len(text) > db.MAX_TEXT:
+        return None, None, f"A note can be at most {db.MAX_TEXT} characters."
+    if site and site not in [name for name, _url in get_sites()]:
+        return None, None, "Unknown site."
+    return text, site, None
+
+
+@app.errorhandler(SQLAlchemyError)
+def database_error(error):
+    app.logger.error("Database error: %s", error)
+    return jsonify(error="The database is not available right now."), 503
+
+
+@app.get("/api/notes")
+def notes_list():
+    notes = db.list_notes()
+    return jsonify(notes=[note_json(n) for n in notes], max_notes=db.MAX_NOTES, storage=db.storage())
+
+
+@app.post("/api/notes")
+def notes_add():
+    text, site, error = read_note_input()
+    if error:
+        return jsonify(error=error), 400
+    try:
+        note = db.add_note(text, site)
+    except db.NotesFull as full:
+        return jsonify(error=str(full)), 400
+    return jsonify(note_json(note)), 201
+
+
+@app.put("/api/notes/<int:note_id>")
+def notes_edit(note_id):
+    text, site, error = read_note_input()
+    if error:
+        return jsonify(error=error), 400
+    note = db.update_note(note_id, text, site)
+    if note is None:
+        return jsonify(error="Note not found."), 404
+    return jsonify(note_json(note))
+
+
+@app.delete("/api/notes/<int:note_id>")
+def notes_delete(note_id):
+    if not db.delete_note(note_id):
+        return jsonify(error="Note not found."), 404
+    return "", 204
