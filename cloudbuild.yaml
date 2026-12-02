@@ -1,9 +1,4 @@
-# Cloud Build pipeline for Pulse: build (tests run inside) -> push -> deploy.
-# Started by a Cloud Build trigger on every push to main.
-
 steps:
-  # 1. Build the image. The Dockerfile's test stage runs here:
-  #    if any test fails, the build fails and nothing below runs.
   - id: Build
     name: gcr.io/cloud-builders/docker
     entrypoint: bash
@@ -16,13 +11,9 @@ steps:
           --build-arg GIT_COMMIT=${SHORT_SHA} \
           --build-arg BUILD_TIME="$$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
           .
-
-  # 2. Store the image in Artifact Registry (the "pulse" repository).
   - id: Push
     name: gcr.io/cloud-builders/docker
     args: ["push", "${_IMAGE}:${SHORT_SHA}"]
-
-  # 3. Deploy that exact image to Cloud Run (creates a new revision).
   - id: Deploy
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
     entrypoint: gcloud
@@ -35,12 +26,14 @@ steps:
       - --allow-unauthenticated
       - --max-instances=5
       - --concurrency=8
-
-# Values used above. Change _VERSION when you release a new version.
+      # Notes database: Cloud Run's built-in connection to Cloud SQL.
+      # The password (DB_PASS) is NOT here: it is set once on the service from Cloud Shell.
+      - --add-cloudsql-instances=${_DB_INSTANCE}
+      - --update-env-vars=INSTANCE_CONNECTION_NAME=${_DB_INSTANCE},DB_USER=pulse_app,DB_NAME=pulse
 substitutions:
   _IMAGE: europe-west1-docker.pkg.dev/${PROJECT_ID}/pulse/pulse
-  _VERSION: "2.1.0"
-
+  _DB_INSTANCE: ${PROJECT_ID}:europe-west1:pulse-db
+  _VERSION: "2.2.0"
 options:
-  dynamicSubstitutions: true # lets _IMAGE use ${PROJECT_ID}
-  logging: CLOUD_LOGGING_ONLY # build logs go to Cloud Logging
+  dynamicSubstitutions: true
+  logging: CLOUD_LOGGING_ONLY

@@ -131,6 +131,163 @@
         margin-top: 28px;
         padding-top: 12px;
       }
+      /* Notes */
+      .notes {
+        margin-top: 36px;
+      }
+      .notes-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .notes h2 {
+        margin: 0;
+        font-size: 22px;
+      }
+      .store {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .store b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .composer {
+        margin-top: 14px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      textarea,
+      select {
+        width: 100%;
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px;
+        font: inherit;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 70px;
+      }
+      textarea:focus,
+      select:focus {
+        outline: none;
+        border-color: #60a5fa;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .row select {
+        width: auto;
+        flex: 1;
+        min-width: 160px;
+      }
+      .count {
+        color: var(--muted);
+        font-size: 13px;
+        margin-left: auto;
+      }
+      button {
+        background: #3b82f6;
+        color: #fff;
+        border: 0;
+        border-radius: 8px;
+        padding: 9px 16px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #2563eb;
+      }
+      button.ghost {
+        background: transparent;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        padding: 6px 12px;
+        font-weight: 500;
+      }
+      button.ghost:hover {
+        color: var(--text);
+        border-color: var(--muted);
+      }
+      button.danger:hover {
+        color: var(--red);
+        border-color: var(--red);
+      }
+      .error {
+        color: var(--red);
+        font-size: 14px;
+        min-height: 18px;
+        margin: 8px 2px 0;
+      }
+      .note-list {
+        list-style: none;
+        padding: 0;
+        margin: 14px 0 0;
+        display: grid;
+        gap: 10px;
+      }
+      .note {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-left: 4px solid #3b82f6;
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+      .note.general {
+        border-left-color: var(--muted);
+      }
+      .note-top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .tag {
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: rgba(59, 130, 246, 0.15);
+        color: #93c5fd;
+      }
+      .note.general .tag {
+        background: rgba(148, 163, 184, 0.15);
+        color: var(--muted);
+      }
+      .when {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .actions {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+      }
+      .note-text {
+        margin-top: 8px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        line-height: 1.45;
+      }
+      .empty {
+        color: var(--muted);
+        text-align: center;
+        padding: 24px;
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+      }
     </style>
   </head>
   <body>
@@ -138,7 +295,8 @@
       <div>
         <h1>Pulse</h1>
         <p class="sub">
-          Uptime checker &middot; deployed automatically by Cloud Build
+          Uptime checker with notes &middot; deployed automatically by Cloud
+          Build
         </p>
       </div>
       <div class="checked">
@@ -168,6 +326,35 @@
       Green: under 500 ms &middot; Amber: under 1.5 s &middot; Red: slower, or
       down. Updates every 30 seconds.
     </p>
+
+    <section class="notes">
+      <div class="notes-head">
+        <h2>📝 Notes</h2>
+        <span class="store"
+          >Saved in <b id="store">…</b> &middot;
+          <span id="note-total">0</span> of <span id="note-max">…</span></span
+        >
+      </div>
+      <form id="composer" class="composer">
+        <textarea
+          id="note-text"
+          maxlength="{{ max_text }}"
+          placeholder="Write a note, e.g. PeerEd staging was slow after the 3 pm deploy"
+        ></textarea>
+        <div class="row">
+          <select id="note-site">
+            <option value="">General</option>
+            {% for name in site_names %}
+            <option>{{ name }}</option>
+            {% endfor %}
+          </select>
+          <span class="count"><span id="chars">0</span> / {{ max_text }}</span>
+          <button type="submit">Add note</button>
+        </div>
+        <p id="note-error" class="error"></p>
+      </form>
+      <ul id="note-list" class="note-list"></ul>
+    </section>
 
     <footer>
       Version {{ build.version }} &middot; commit {{ build.commit }} &middot;
@@ -211,6 +398,138 @@
         }
       }
       setInterval(refresh, 30000);
+
+      // ---------- Notes: add, show, edit and delete (saved in Cloud SQL) ----------
+      // Read the limit and the site names from the form itself, so the script has no template code in it.
+      const MAX_TEXT = document.getElementById("note-text").maxLength;
+      const siteNames = [...document.getElementById("note-site").options]
+        .map((o) => o.value)
+        .filter(Boolean);
+      const list = document.getElementById("note-list");
+      const errorBox = document.getElementById("note-error");
+
+      async function api(method, url, body) {
+        const res = await fetch(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        if (res.status === 204) return null;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Something went wrong.");
+        return data;
+      }
+
+      function siteSelect(selected) {
+        const sel = document.createElement("select");
+        for (const name of ["", ...siteNames]) {
+          const opt = new Option(name || "General", name);
+          opt.selected = name === selected;
+          sel.add(opt);
+        }
+        return sel;
+      }
+
+      function noteItem(n) {
+        // Text is always set with textContent, so a note can never inject HTML into the page.
+        const li = document.createElement("li");
+        li.className = "note" + (n.site ? "" : " general");
+        li.innerHTML =
+          '<div class="note-top"><span class="tag"></span><span class="when"></span>' +
+          '<span class="actions"><button class="ghost edit">Edit</button>' +
+          '<button class="ghost danger del">Delete</button></span></div>' +
+          '<div class="note-text"></div>';
+        li.querySelector(".tag").textContent = n.site || "General";
+        li.querySelector(".when").textContent = n.edited
+          ? `edited ${n.updated}`
+          : n.created;
+        li.querySelector(".note-text").textContent = n.text;
+        li.querySelector(".edit").onclick = () => editNote(li, n);
+        li.querySelector(".del").onclick = async () => {
+          if (!confirm("Delete this note?")) return;
+          try {
+            await api("DELETE", `/api/notes/${n.id}`);
+            loadNotes();
+          } catch (e) {
+            errorBox.textContent = e.message;
+          }
+        };
+        return li;
+      }
+
+      function editNote(li, n) {
+        const box = document.createElement("div");
+        const text = document.createElement("textarea");
+        text.maxLength = MAX_TEXT;
+        text.value = n.text;
+        const sel = siteSelect(n.site);
+        const save = document.createElement("button");
+        save.textContent = "Save";
+        const cancel = document.createElement("button");
+        cancel.className = "ghost";
+        cancel.textContent = "Cancel";
+        const row = document.createElement("div");
+        row.className = "row";
+        row.append(sel, cancel, save);
+        box.append(text, row);
+        li.replaceChildren(box);
+        text.focus();
+        cancel.onclick = loadNotes;
+        save.onclick = async () => {
+          try {
+            await api("PUT", `/api/notes/${n.id}`, {
+              text: text.value,
+              site: sel.value,
+            });
+            errorBox.textContent = "";
+            loadNotes();
+          } catch (e) {
+            errorBox.textContent = e.message;
+          }
+        };
+      }
+
+      async function loadNotes() {
+        try {
+          const data = await api("GET", "/api/notes");
+          document.getElementById("store").textContent = data.storage;
+          document.getElementById("note-total").textContent = data.notes.length;
+          document.getElementById("note-max").textContent = data.max_notes;
+          if (data.notes.length === 0) {
+            const empty = document.createElement("li");
+            empty.className = "empty";
+            empty.textContent = "No notes yet. Add the first one above.";
+            list.replaceChildren(empty);
+          } else {
+            list.replaceChildren(...data.notes.map(noteItem));
+          }
+        } catch (e) {
+          errorBox.textContent = e.message;
+        }
+      }
+
+      const textBox = document.getElementById("note-text");
+      textBox.addEventListener("input", () => {
+        document.getElementById("chars").textContent = textBox.value.length;
+      });
+      document
+        .getElementById("composer")
+        .addEventListener("submit", async (event) => {
+          event.preventDefault();
+          try {
+            await api("POST", "/api/notes", {
+              text: textBox.value,
+              site: document.getElementById("note-site").value,
+            });
+            textBox.value = "";
+            document.getElementById("chars").textContent = 0;
+            errorBox.textContent = "";
+            loadNotes();
+          } catch (e) {
+            errorBox.textContent = e.message;
+          }
+        });
+      loadNotes();
     </script>
   </body>
 </html>
