@@ -30,10 +30,11 @@ steps:
       # The password (DB_PASS) is NOT here: it is set once on the service from Cloud Shell.
       - --add-cloudsql-instances=${_DB_INSTANCE}
       - --update-env-vars=INSTANCE_CONNECTION_NAME=${_DB_INSTANCE},DB_USER=pulse_app,DB_NAME=pulse
+      - --update-secrets=DB_PASS=pulse-db-password:latest
 substitutions:
   _IMAGE: europe-west1-docker.pkg.dev/${PROJECT_ID}/pulse/pulse
   _DB_INSTANCE: ${PROJECT_ID}:europe-west1:pulse-db
-  _VERSION: "2.2.0"
+  _VERSION: "2.2.1"
 options:
   dynamicSubstitutions: true
   logging: CLOUD_LOGGING_ONLY
