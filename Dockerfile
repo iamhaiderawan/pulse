@@ -3,7 +3,7 @@ FROM python:3.12-slim AS base
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY checker.py app.py db.py ./
+COPY checker.py app.py db.py firestore_db.py ./
 COPY templates/ templates/
 
 # ---------- Stage 2: test (the build stops here if any test fails) ----------
