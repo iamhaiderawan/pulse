@@ -1,13 +1,16 @@
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Flask, jsonify, render_template, request
+from google.api_core.exceptions import GoogleAPIError
 from sqlalchemy.exc import SQLAlchemyError
 
 import db
+import firestore_db
 from checker import check_site
 
 # Sites to check, as "Name|URL" pairs separated by commas.
@@ -197,5 +200,55 @@ def notes_edit(note_id):
 @app.delete("/api/notes/<int:note_id>")
 def notes_delete(note_id):
     if not db.delete_note(note_id):
+        return jsonify(error="Note not found."), 404
+    return "", 204
+
+
+# ---------- Notes in Firestore (same features, second database) ----------
+
+FS_ID = re.compile(r"^[A-Za-z0-9]{1,40}$")   # Firestore document IDs that Pulse creates
+
+
+@app.errorhandler(GoogleAPIError)
+def firestore_error(error):
+    app.logger.error("Firestore error: %s", error)
+    return jsonify(error="Firestore is not available right now."), 503
+
+
+@app.get("/api/fs-notes")
+def fs_notes_list():
+    store = firestore_db.get_store()
+    return jsonify(notes=[note_json(n) for n in store.list()],
+                   max_notes=firestore_db.MAX_NOTES, storage=store.label)
+
+
+@app.post("/api/fs-notes")
+def fs_notes_add():
+    text, site, error = read_note_input()
+    if error:
+        return jsonify(error=error), 400
+    try:
+        note = firestore_db.get_store().add(text, site)
+    except firestore_db.NotesFull as full:
+        return jsonify(error=str(full)), 400
+    return jsonify(note_json(note)), 201
+
+
+@app.put("/api/fs-notes/<note_id>")
+def fs_notes_edit(note_id):
+    if not FS_ID.match(note_id):
+        return jsonify(error="Note not found."), 404
+    text, site, error = read_note_input()
+    if error:
+        return jsonify(error=error), 400
+    note = firestore_db.get_store().update(note_id, text, site)
+    if note is None:
+        return jsonify(error="Note not found."), 404
+    return jsonify(note_json(note))
+
+
+@app.delete("/api/fs-notes/<note_id>")
+def fs_notes_delete(note_id):
+    if not FS_ID.match(note_id) or not firestore_db.get_store().delete(note_id):
         return jsonify(error="Note not found."), 404
     return "", 204

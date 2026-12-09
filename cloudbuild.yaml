@@ -27,14 +27,14 @@ steps:
       - --max-instances=5
       - --concurrency=8
       # Notes database: Cloud Run's built-in connection to Cloud SQL.
-      # The password (DB_PASS) is NOT here: it is set once on the service from Cloud Shell.
+      # The password (DB_PASS) comes from Secret Manager. Firestore needs no password.
       - --add-cloudsql-instances=${_DB_INSTANCE}
-      - --update-env-vars=INSTANCE_CONNECTION_NAME=${_DB_INSTANCE},DB_USER=pulse_app,DB_NAME=pulse
+      - --update-env-vars=INSTANCE_CONNECTION_NAME=${_DB_INSTANCE},DB_USER=pulse_app,DB_NAME=pulse,FIRESTORE_DATABASE=pulse-notes
       - --update-secrets=DB_PASS=pulse-db-password:latest
 substitutions:
   _IMAGE: europe-west1-docker.pkg.dev/${PROJECT_ID}/pulse/pulse
   _DB_INSTANCE: ${PROJECT_ID}:europe-west1:pulse-db
-  _VERSION: "2.2.1"
+  _VERSION: "2.3.0"
 options:
   dynamicSubstitutions: true
   logging: CLOUD_LOGGING_ONLY
